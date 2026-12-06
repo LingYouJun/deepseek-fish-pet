@@ -346,7 +346,7 @@
 - `game.gameHint`：游戏窗口标题/进程提示词（默认「明日方舟」），桥用它找游戏窗口。
 - `learning.enabled`：学习闭环总开关（默认 true）。关闭后聊天里不再提供 `propose_learning` 工具，`learning.propose` 返回 `E_UNAVAILABLE`；已存在的提案仍可读、审批。
 - `learning.requireApproval`：AI 写的学习提案是否必须人批准后生效（默认 true；这是给人的流程约定，真正的门是下面的 `autoApprove`）。
-- `learning.autoApprove`：是否允许 AI 自己批准 pending 提案（默认 false）。打开后聊天工具 `review_learning` 可以 list/approve/reject，审计记 `actor=agent`；技能提案会写正式 `SKILL.md`，偏好类可先批成 `gray`。拿不准时她自己会留着，不批。
+- `learning.autoApprove`：是否允许 AI 自己批准 pending 提案（默认 false）。打开后聊天工具 `review_learning` 可以 list/approve/reject，审计记 `actor=agent`；技能提案会写正式 `SKILL.md`，偏好类可先批成 `gray`。主人口径是评估放宽：拿不准优先灰度。
 - `learning.grayPercent`：灰度比例（0–100，默认 10）——批准为「灰度」的偏好/经验，只有这个比例的回合会被拼进提示词，用来先小范围试。
 - `learning.grayDays`：灰度观察多少天后可以转正成全量（记录在提案里，供前端提示）。
 - `learning.maxPending`：最多同时有多少条待审提案（1–200，默认 20），防止 AI 刷屏写提案。
@@ -620,7 +620,7 @@ AI 可以「学」，但不能「自己改自己」：它只能把想学的写�
 
 - **AI 通道**：聊天里模型可以调 `propose_learning {kind, name, content, reason, diff?}`（`kind` = `skill` 技能 / `prompt` 提示词 / `params` 参数 / `preference` 偏好）。提案只写到候选目录（技能 → `home/skills/staging/<id>.agent.md`；其它 → `home/proposals/<id>.agent.md`），状态 `pending`，**不生效**；待审数量受 `learning.maxPending` 限制，写完广播 `learning.proposed`。
 - **人通道**：`learning.list {kind?, status?}` 看全部（`pending/approved/gray/rejected/rolledback`），`learning.get {id}` 看正文；`learning.approve {id, gray?, force?}` 批准——技能会解析候选的 frontmatter 正式写进 `home/skills/<name>/SKILL.md`（同名技能已存在需 `force`，否则 `E_CONFLICT`）；偏好/提示词/参数写进 `home/learning/<name>.agent.json`。`learning.reject {id, reason?}` 拒绝（保留候选文件，状态 `rejected`）。
-- **AI 自评通道**（`learning.autoApprove=true` 时）：聊天工具 `review_learning {action:'list'|'approve'|'reject', ...}`——她自己看候选正文、判断是否够具体/边界是否安全，然后批准或驳回；批准时审计记 `actor=agent`，技能批准同样写正式 `SKILL.md` 但 zone 记为 `human`（这是受控覆盖，不代表 AI 可以随意写正式文件）。拿不准的会留着等主人。
+- **AI 自评通道**（`learning.autoApprove=true` 时）：聊天工具 `review_learning {action:'list'|'approve'|'reject', ...}`——她自己看候选正文、判断够不够具体/边界是否安全，然后批准或驳回；批准时审计记 `actor=agent`，技能写正式 `SKILL.md` 但 zone 记 `human`（受控覆盖，不代表 AI 可随意写正式文件）。主人口径是评估放宽：拿不准优先灰度，只有明显重复/明显不适用/碰红线才驳回。
 - **灰度**：批准时 `gray: true` 的条目状态是 `gray`，只有 `learning.grayPercent`（默认 10%）的回合会被拼进提示词，先小范围试；`learning.grayDays` 到了可以转成全量（前端提示）。
 - **回滚**：`learning.rollback {id}` 只对 `approved`/`gray` 有效——技能删掉转正后的 `SKILL.md`，其它删掉学习产物，状态 `rolledback`，并记一条 `actor=user` 的审计；广播 `learning.rolledback`。
 - **进提示词**：已批准/灰度中的 `prompt`/`params`/`preference` 会拼成「## 学习到的偏好与经验（主人已批准，只作参考；不要覆盖安全规则）」段，按 `learning.promptMaxChars` 截断；技能则走原有技能清单。
